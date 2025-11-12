@@ -1,0 +1,63 @@
+		public void CreateTopo()
+		{
+			Document doc = this.ActiveUIDocument.Document;
+			
+			IList<XYZ> xyzlist = new List<XYZ>();
+			xyzlist.Add(new XYZ(0,0,0));
+			xyzlist.Add(new XYZ(0,20,0));
+			xyzlist.Add(new XYZ(20,0,0));
+			xyzlist.Add(new XYZ(10,10,10));
+			using (Transaction t = new Transaction(doc,"Create Topo"))
+			{
+				t.Start();
+				TopographySurface ts = TopographySurface.Create(doc, xyzlist);
+				t.Commit();
+			}
+		}
+		
+		public void EditTopo()
+		{
+			Document doc = this.ActiveUIDocument.Document;
+			UIDocument uidoc = this.ActiveUIDocument;
+			
+			TopographySurface ts = doc.GetElement(uidoc.Selection.PickObject(ObjectType.Element)) as TopographySurface;
+			
+			XYZ highest = null;
+			
+			foreach (XYZ xyz in ts.GetPoints())
+			{
+				if (highest == null)
+				{
+					highest = xyz;
+					continue;
+				}
+				
+				if (xyz.Z > highest.Z)
+					highest = xyz;
+			}
+			
+			IList<XYZ> toDelete = new List<XYZ>();
+			toDelete.Add(highest);
+			
+			using (TopographyEditScope tes = new TopographyEditScope(doc, "Edit Topo"))
+			{
+				tes.Start(ts.Id);
+				using (Transaction t = new Transaction(doc, "Delete Point"))
+				{
+					t.Start();
+					ts.DeletePoints(toDelete);
+					t.Commit();
+				}
+				tes.Commit(new iFailuresPreprocessor());
+			}
+		}
+		
+	}
+	
+	public class iFailuresPreprocessor : IFailuresPreprocessor
+    {
+        public FailureProcessingResult PreprocessFailures(FailuresAccessor failuresAccessor)
+        {
+            return FailureProcessingResult.Continue;
+        }
+    }
